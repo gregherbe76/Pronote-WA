@@ -2,6 +2,8 @@ import { logger } from "./logger";
 
 const UNIPILE_API_KEY = process.env.UNIPILE_API_KEY ?? "";
 const UNIPILE_DSN = process.env.UNIPILE_DSN ?? "";
+const UNIPILE_WHATSAPP_ACCOUNT_ID = process.env.UNIPILE_WHATSAPP_ACCOUNT_ID ?? "";
+const UNIPILE_WHATSAPP_CHAT_ID = process.env.UNIPILE_WHATSAPP_CHAT_ID ?? "";
 
 function getBaseUrl(): string {
   if (!UNIPILE_DSN) throw new Error("UNIPILE_DSN is not configured");
@@ -91,7 +93,7 @@ export async function listChats(
 ): Promise<UnipileChat[]> {
   const data = await unipileRequest<{ items: UnipileChat[] }>(
     "GET",
-    `/api/v1/chats?account_id=${accountId}&limit=${limit}`,
+    `/api/v1/chats?account_id=${encodeURIComponent(accountId)}&limit=${limit}`,
   );
   return data.items ?? [];
 }
@@ -103,10 +105,9 @@ export async function sendMessage(
 ): Promise<UnipileMessage> {
   const data = await unipileRequest<UnipileMessage>(
     "POST",
-    "/api/v1/messages",
+    `/api/v1/chats/${encodeURIComponent(chatId)}/messages`,
     {
       account_id: accountId,
-      chat_id: chatId,
       text,
     },
   );
@@ -132,4 +133,11 @@ export async function sendNewChat(
 
 export function isConfigured(): boolean {
   return Boolean(UNIPILE_API_KEY && UNIPILE_DSN);
+}
+
+export function getWhatsAppDefaults(): { accountId: string; chatId: string } {
+  return {
+    accountId: UNIPILE_WHATSAPP_ACCOUNT_ID,
+    chatId: UNIPILE_WHATSAPP_CHAT_ID,
+  };
 }

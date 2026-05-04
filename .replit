@@ -38,3 +38,4 @@ channel = "stable-25_05"
 
 [userenv.shared]
 UNIPILE_WHATSAPP_ACCOUNT_ID = "BVZgad8ATauFzUfKwCw4SQ"
+UNIPILE_WHATSAPP_CHAT_ID = "-oJw00uSXlO607-_1eNPtw"

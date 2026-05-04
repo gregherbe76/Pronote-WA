@@ -68,14 +68,15 @@ async function executeStep(
 
     case "send_message": {
       if (config.platform === "whatsapp" && unipile.isConfigured()) {
-        const accountId = config.accountId;
-        const chatId = config.chatId;
+        const defaults = unipile.getWhatsAppDefaults();
+        const accountId = config.accountId || defaults.accountId;
+        const chatId = config.chatId || defaults.chatId;
         const text = interpolate(config.template ?? "");
 
         if (!accountId || !chatId) {
           return {
             output: {
-              message: "WhatsApp message prepared (no accountId/chatId configured yet)",
+              message: "WhatsApp message prepared (no accountId/chatId configured)",
               text,
               provider: "unipile",
               status: "pending_config",

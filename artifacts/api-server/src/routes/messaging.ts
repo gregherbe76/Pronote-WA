@@ -1,5 +1,17 @@
 import { Router, type IRouter } from "express";
+import { z } from "zod";
 import * as unipile from "../lib/unipile";
+
+const ListChatsQuery = z.object({
+  accountId: z.string().min(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const SendMessageBody = z.object({
+  accountId: z.string().min(1),
+  chatId: z.string().min(1),
+  text: z.string().min(1).max(10000),
+});
 
 const router: IRouter = Router();
 
@@ -24,13 +36,8 @@ router.get("/messaging/chats", async (req, res) => {
     res.status(503).json({ message: "Unipile is not configured." });
     return;
   }
-  const accountId = req.query.accountId as string;
-  if (!accountId) {
-    res.status(400).json({ message: "accountId query parameter is required" });
-    return;
-  }
-  const limit = req.query.limit ? Number(req.query.limit) : 20;
-  const chats = await unipile.listChats(accountId, limit);
+  const query = ListChatsQuery.parse(req.query);
+  const chats = await unipile.listChats(query.accountId, query.limit);
   res.json(chats);
 });
 
@@ -39,18 +46,8 @@ router.post("/messaging/send", async (req, res) => {
     res.status(503).json({ message: "Unipile is not configured." });
     return;
   }
-  const { accountId, chatId, text } = req.body as {
-    accountId: string;
-    chatId: string;
-    text: string;
-  };
-
-  if (!accountId || !chatId || !text) {
-    res.status(400).json({ message: "accountId, chatId, and text are required" });
-    return;
-  }
-
-  const message = await unipile.sendMessage(accountId, chatId, text);
+  const body = SendMessageBody.parse(req.body);
+  const message = await unipile.sendMessage(body.accountId, body.chatId, body.text);
   res.status(201).json(message);
 });
 

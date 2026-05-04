@@ -52,6 +52,20 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - `GET /api/dashboard/summary` — dashboard stats
 - `GET /api/dashboard/recent-activity` — recent execution activity
 - `GET /api/dashboard/execution-stats` — execution chart data (daily breakdown)
+- `GET /api/messaging/status` — Unipile integration status
+- `GET /api/messaging/accounts` — list connected Unipile accounts
+- `GET /api/messaging/chats?accountId=X` — list chats for an account
+- `POST /api/messaging/send` — send a message via Unipile
+
+## Messaging Integration (Unipile)
+
+- **Provider**: Unipile (unified messaging API)
+- **Supported**: WhatsApp, LinkedIn, Google (based on connected accounts)
+- **Secrets**: `UNIPILE_API_KEY`, `UNIPILE_DSN`, `UNIPILE_WHATSAPP_ACCOUNT_ID`, `UNIPILE_WHATSAPP_CHAT_ID`
+- **Service module**: `artifacts/api-server/src/lib/unipile.ts`
+- **Routes**: `artifacts/api-server/src/routes/messaging.ts`
+- The `send_message` step type in workflow execution automatically uses Unipile when `platform: "whatsapp"` is set. Falls back to env var defaults for account/chat IDs if not specified in step config.
+- The DSN auto-prepends `https://` if no scheme is present.
 
 ## Important Notes
 
