@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, sql, desc, and, gte, count as drizzleCount } from "drizzle-orm";
+import { eq, sql, desc, and, gte, inArray } from "drizzle-orm";
 import { db, workflowsTable, workflowStepsTable, executionsTable } from "@workspace/db";
 import {
   ListWorkflowsQueryParams,
@@ -38,7 +38,7 @@ router.get("/workflows", async (req, res) => {
           count: sql<number>`count(*)::int`,
         })
         .from(workflowStepsTable)
-        .where(sql`${workflowStepsTable.workflowId} = ANY(${workflowIds})`)
+        .where(inArray(workflowStepsTable.workflowId, workflowIds))
         .groupBy(workflowStepsTable.workflowId)
     : [];
 
@@ -50,7 +50,7 @@ router.get("/workflows", async (req, res) => {
           failed: sql<number>`count(*) FILTER (WHERE ${executionsTable.status} = 'failed')::int`,
         })
         .from(executionsTable)
-        .where(sql`${executionsTable.workflowId} = ANY(${workflowIds})`)
+        .where(inArray(executionsTable.workflowId, workflowIds))
         .groupBy(executionsTable.workflowId)
     : [];
 
