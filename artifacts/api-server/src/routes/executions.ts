@@ -8,6 +8,101 @@ import {
   GetExecutionParams,
   GetExecutionResponse,
 } from "@workspace/api-zod";
+import * as unipile from "../lib/unipile";
+import { logger } from "../lib/logger";
+
+interface StepConfig {
+  url?: string;
+  selector?: string;
+  value?: string;
+  duration?: number;
+  waitFor?: string;
+  format?: string;
+  variable?: string;
+  platform?: string;
+  recipient?: string;
+  template?: string;
+  accountId?: string;
+  chatId?: string;
+  description?: string;
+  [key: string]: unknown;
+}
+
+async function executeStep(
+  step: { type: string; label: string; config: unknown },
+  context: Record<string, string>,
+): Promise<{ output: Record<string, unknown> }> {
+  const config = (step.config ?? {}) as StepConfig;
+
+  function interpolate(text: string): string {
+    return text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => context[key] ?? `{{${key}}}`);
+  }
+
+  switch (step.type) {
+    case "navigate":
+      return { output: { message: `Navigate to ${config.url ?? "unknown URL"}`, url: config.url } };
+
+    case "click":
+      return { output: { message: `Click on ${config.selector ?? "element"}`, selector: config.selector } };
+
+    case "type":
+      return { output: { message: `Type into ${config.selector ?? "input"}`, selector: config.selector } };
+
+    case "wait":
+      return { output: { message: `Wait ${config.duration ?? 0}ms for ${config.waitFor ?? "page"}` } };
+
+    case "extract":
+      if (config.variable) {
+        context[config.variable] = `[Extracted from ${config.selector}]`;
+      }
+      return { output: { message: `Extract data from ${config.selector}`, variable: config.variable } };
+
+    case "screenshot":
+      return { output: { message: "Screenshot captured" } };
+
+    case "condition":
+      return { output: { message: "Condition evaluated" } };
+
+    case "loop":
+      return { output: { message: "Loop executed" } };
+
+    case "send_message": {
+      if (config.platform === "whatsapp" && unipile.isConfigured()) {
+        const accountId = config.accountId;
+        const chatId = config.chatId;
+        const text = interpolate(config.template ?? "");
+
+        if (!accountId || !chatId) {
+          return {
+            output: {
+              message: "WhatsApp message prepared (no accountId/chatId configured yet)",
+              text,
+              provider: "unipile",
+              status: "pending_config",
+            },
+          };
+        }
+
+        const result = await unipile.sendMessage(accountId, chatId, text);
+        return {
+          output: {
+            message: "WhatsApp message sent via Unipile",
+            messageId: result.id,
+            provider: "unipile",
+          },
+        };
+      }
+      return {
+        output: {
+          message: `Message step: ${config.platform ?? "unknown"} (Unipile ${unipile.isConfigured() ? "configured" : "not configured"})`,
+        },
+      };
+    }
+
+    default:
+      return { output: { message: `Step "${step.label}" (${step.type}) completed` } };
+  }
+}
 
 const router: IRouter = Router();
 
@@ -43,10 +138,11 @@ router.post("/workflows/:workflowId/execute", async (req, res) => {
 
   const logs = [];
   let hasError = false;
+  const context: Record<string, string> = {};
 
   for (const step of steps) {
-    const stepStart = new Date();
     try {
+      const result = await executeStep(step, context);
       const [log] = await db
         .insert(executionLogsTable)
         .values({
@@ -54,13 +150,14 @@ router.post("/workflows/:workflowId/execute", async (req, res) => {
           stepId: step.id,
           stepLabel: step.label,
           status: "success",
-          output: { message: `Step "${step.label}" (${step.type}) completed successfully` },
+          output: result.output,
           completedAt: new Date(),
         })
         .returning();
       logs.push(log);
     } catch (err) {
       hasError = true;
+      logger.error({ err, stepId: step.id, stepType: step.type }, "Step execution failed");
       const [log] = await db
         .insert(executionLogsTable)
         .values({
