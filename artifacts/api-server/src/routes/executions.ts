@@ -140,6 +140,17 @@ async function executeStep(
         const defaults = unipile.getWhatsAppDefaults();
         const accountId = config.accountId || defaults.accountId;
         const text = interpolate(config.template ?? "", context);
+
+        if (text.trim().toUpperCase() === "RAS") {
+          return {
+            output: {
+              message: "Skipped: RAS (rien à signaler)",
+              provider: "unipile",
+              status: "skipped",
+            },
+          };
+        }
+
         const phoneNumber = config.phoneNumber ? interpolate(config.phoneNumber as string, context) : undefined;
 
         if (phoneNumber) {
