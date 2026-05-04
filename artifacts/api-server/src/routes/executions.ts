@@ -10,6 +10,16 @@ import {
 } from "@workspace/api-zod";
 import * as unipile from "../lib/unipile";
 import { logger } from "../lib/logger";
+import {
+  createPage,
+  executeNavigate,
+  executeType,
+  executeClick,
+  executeWait,
+  executeExtract,
+  executeScreenshot,
+} from "../lib/browser";
+import type { Page } from "puppeteer-core";
 
 interface StepConfig {
   url?: string;
@@ -28,37 +38,53 @@ interface StepConfig {
   [key: string]: unknown;
 }
 
+function interpolate(text: string, context: Record<string, string>): string {
+  return text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => context[key] ?? `{{${key}}}`);
+}
+
 async function executeStep(
   step: { type: string; label: string; config: unknown },
   context: Record<string, string>,
+  page: Page | null,
 ): Promise<{ output: Record<string, unknown> }> {
   const config = (step.config ?? {}) as StepConfig;
 
-  function interpolate(text: string): string {
-    return text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => context[key] ?? `{{${key}}}`);
-  }
-
   switch (step.type) {
-    case "navigate":
-      return { output: { message: `Navigate to ${config.url ?? "unknown URL"}`, url: config.url } };
+    case "navigate": {
+      if (!page) throw new Error("No browser page available");
+      const output = await executeNavigate(page, config);
+      return { output };
+    }
 
-    case "click":
-      return { output: { message: `Click on ${config.selector ?? "element"}`, selector: config.selector } };
+    case "click": {
+      if (!page) throw new Error("No browser page available");
+      const output = await executeClick(page, config);
+      return { output };
+    }
 
-    case "type":
-      return { output: { message: `Type into ${config.selector ?? "input"}`, selector: config.selector } };
+    case "type": {
+      if (!page) throw new Error("No browser page available");
+      const output = await executeType(page, config, context);
+      return { output };
+    }
 
-    case "wait":
-      return { output: { message: `Wait ${config.duration ?? 0}ms for ${config.waitFor ?? "page"}` } };
+    case "wait": {
+      if (!page) throw new Error("No browser page available");
+      const output = await executeWait(page, config);
+      return { output };
+    }
 
-    case "extract":
-      if (config.variable) {
-        context[config.variable] = `[Extracted from ${config.selector}]`;
-      }
-      return { output: { message: `Extract data from ${config.selector}`, variable: config.variable } };
+    case "extract": {
+      if (!page) throw new Error("No browser page available");
+      const output = await executeExtract(page, config, context);
+      return { output };
+    }
 
-    case "screenshot":
-      return { output: { message: "Screenshot captured" } };
+    case "screenshot": {
+      if (!page) throw new Error("No browser page available");
+      const output = await executeScreenshot(page);
+      return { output };
+    }
 
     case "condition":
       return { output: { message: "Condition evaluated" } };
@@ -71,7 +97,7 @@ async function executeStep(
         const defaults = unipile.getWhatsAppDefaults();
         const accountId = config.accountId || defaults.accountId;
         const chatId = config.chatId || defaults.chatId;
-        const text = interpolate(config.template ?? "");
+        const text = interpolate(config.template ?? "", context);
 
         if (!accountId || !chatId) {
           return {
@@ -141,37 +167,57 @@ router.post("/workflows/:workflowId/execute", async (req, res) => {
   let hasError = false;
   const context: Record<string, string> = {};
 
-  for (const step of steps) {
-    try {
-      const result = await executeStep(step, context);
-      const [log] = await db
-        .insert(executionLogsTable)
-        .values({
-          executionId: execution.id,
-          stepId: step.id,
-          stepLabel: step.label,
-          status: "success",
-          output: result.output,
-          completedAt: new Date(),
-        })
-        .returning();
-      logs.push(log);
-    } catch (err) {
-      hasError = true;
-      logger.error({ err, stepId: step.id, stepType: step.type }, "Step execution failed");
-      const [log] = await db
-        .insert(executionLogsTable)
-        .values({
-          executionId: execution.id,
-          stepId: step.id,
-          stepLabel: step.label,
-          status: "failed",
-          error: err instanceof Error ? err.message : "Unknown error",
-          completedAt: new Date(),
-        })
-        .returning();
-      logs.push(log);
-      break;
+  const hasBrowserSteps = steps.some((s) =>
+    ["navigate", "click", "type", "wait", "extract", "screenshot"].includes(s.type),
+  );
+
+  let page: Page | null = null;
+  try {
+    if (hasBrowserSteps) {
+      page = await createPage();
+      logger.info({ workflowId: params.workflowId, executionId: execution.id }, "Browser page created for execution");
+    }
+
+    for (const step of steps) {
+      try {
+        const result = await executeStep(step, context, page);
+        const [log] = await db
+          .insert(executionLogsTable)
+          .values({
+            executionId: execution.id,
+            stepId: step.id,
+            stepLabel: step.label,
+            status: "success",
+            output: result.output,
+            completedAt: new Date(),
+          })
+          .returning();
+        logs.push(log);
+      } catch (err) {
+        hasError = true;
+        logger.error({ err, stepId: step.id, stepType: step.type }, "Step execution failed");
+        const [log] = await db
+          .insert(executionLogsTable)
+          .values({
+            executionId: execution.id,
+            stepId: step.id,
+            stepLabel: step.label,
+            status: "failed",
+            error: err instanceof Error ? err.message : "Unknown error",
+            completedAt: new Date(),
+          })
+          .returning();
+        logs.push(log);
+        break;
+      }
+    }
+  } finally {
+    if (page) {
+      try {
+        await page.close();
+      } catch {
+        logger.warn("Failed to close browser page");
+      }
     }
   }
 

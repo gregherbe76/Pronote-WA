@@ -1,0 +1,207 @@
+import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import { logger } from "./logger";
+
+import { execSync } from "child_process";
+
+function findChromium(): string {
+  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
+  try {
+    return execSync("which chromium", { encoding: "utf-8" }).trim();
+  } catch {
+    try {
+      return execSync("which chromium-browser", { encoding: "utf-8" }).trim();
+    } catch {
+      return "/nix/store/qa9cnw4v5xkxyip6mb9kxqfq1z4x2dx1-chromium-138.0.7204.100/bin/chromium";
+    }
+  }
+}
+
+const CHROMIUM_PATH = findChromium();
+
+let browserInstance: Browser | null = null;
+
+export async function getBrowser(): Promise<Browser> {
+  if (browserInstance && browserInstance.connected) {
+    return browserInstance;
+  }
+
+  logger.info("Launching headless Chromium");
+  browserInstance = await puppeteer.launch({
+    executablePath: CHROMIUM_PATH,
+    headless: true,
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-gpu",
+      "--disable-software-rasterizer",
+      "--single-process",
+    ],
+  });
+
+  browserInstance.on("disconnected", () => {
+    logger.info("Browser disconnected");
+    browserInstance = null;
+  });
+
+  return browserInstance;
+}
+
+export async function closeBrowser(): Promise<void> {
+  if (browserInstance) {
+    await browserInstance.close();
+    browserInstance = null;
+  }
+}
+
+export async function createPage(): Promise<Page> {
+  const browser = await getBrowser();
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.setUserAgent(
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
+  );
+  return page;
+}
+
+interface StepConfig {
+  url?: string;
+  selector?: string;
+  value?: string;
+  duration?: number;
+  waitFor?: string;
+  format?: string;
+  variable?: string;
+  platform?: string;
+  recipient?: string;
+  template?: string;
+  accountId?: string;
+  chatId?: string;
+  description?: string;
+  [key: string]: unknown;
+}
+
+export async function executeNavigate(
+  page: Page,
+  config: StepConfig,
+): Promise<Record<string, unknown>> {
+  const url = config.url;
+  if (!url) throw new Error("Navigate step requires a url");
+  await page.goto(url, { waitUntil: "networkidle2", timeout: 30000 });
+  const title = await page.title();
+  return { message: `Navigated to ${url}`, title, url };
+}
+
+export async function executeType(
+  page: Page,
+  config: StepConfig,
+  context: Record<string, string>,
+): Promise<Record<string, unknown>> {
+  const selector = config.selector;
+  if (!selector) throw new Error("Type step requires a selector");
+
+  let value = config.value ?? "";
+  value = value.replace(/\{\{(\w+)\}\}/g, (_, key: string) => context[key] ?? `{{${key}}}`);
+
+  await page.waitForSelector(selector, { timeout: 10000 });
+  await page.click(selector, { count: 3 });
+  await page.type(selector, value, { delay: 50 });
+  return { message: `Typed into ${selector}`, selector };
+}
+
+export async function executeClick(
+  page: Page,
+  config: StepConfig,
+): Promise<Record<string, unknown>> {
+  const selector = config.selector;
+  if (!selector) throw new Error("Click step requires a selector");
+
+  const selectors = selector.split(",").map((s) => s.trim());
+  for (const sel of selectors) {
+    try {
+      await page.waitForSelector(sel, { timeout: 5000 });
+      await page.click(sel);
+      return { message: `Clicked ${sel}`, selector: sel };
+    } catch {
+      continue;
+    }
+  }
+  throw new Error(`None of the selectors found: ${selector}`);
+}
+
+export async function executeWait(
+  page: Page,
+  config: StepConfig,
+): Promise<Record<string, unknown>> {
+  const duration = config.duration ?? 2000;
+  const waitFor = config.waitFor;
+
+  if (waitFor) {
+    try {
+      await page.waitForSelector(waitFor, { timeout: duration + 5000 });
+      return { message: `Element ${waitFor} found` };
+    } catch {
+      await new Promise((r) => setTimeout(r, duration));
+      return { message: `Waited ${duration}ms (selector ${waitFor} not found, continued)` };
+    }
+  }
+
+  await new Promise((r) => setTimeout(r, duration));
+  return { message: `Waited ${duration}ms` };
+}
+
+export async function executeExtract(
+  page: Page,
+  config: StepConfig,
+  context: Record<string, string>,
+): Promise<Record<string, unknown>> {
+  const selector = config.selector;
+  const variable = config.variable;
+  const format = config.format ?? "text";
+
+  let extracted = "";
+
+  if (selector) {
+    const selectors = selector.split(",").map((s) => s.trim());
+    for (const sel of selectors) {
+      try {
+        await page.waitForSelector(sel, { timeout: 5000 });
+        if (format === "html") {
+          extracted = await page.$eval(sel, (el) => el.innerHTML);
+        } else {
+          extracted = await page.$eval(sel, (el) => el.textContent?.trim() ?? "");
+        }
+        if (extracted) break;
+      } catch {
+        continue;
+      }
+    }
+  }
+
+  if (!extracted) {
+    extracted = await page.evaluate(() => {
+      const main = document.querySelector("main, .main, #main, .content, .container");
+      return main ? main.textContent?.trim() ?? "" : document.body.textContent?.trim() ?? "";
+    });
+    if (extracted.length > 2000) {
+      extracted = extracted.substring(0, 2000) + "...";
+    }
+  }
+
+  if (variable && extracted) {
+    context[variable] = extracted;
+  }
+
+  return {
+    message: `Extracted ${extracted.length} chars from ${selector ?? "page"}`,
+    variable,
+    preview: extracted.substring(0, 500),
+  };
+}
+
+export async function executeScreenshot(
+  page: Page,
+): Promise<Record<string, unknown>> {
+  const screenshot = await page.screenshot({ encoding: "base64", type: "jpeg", quality: 60 });
+  return { message: "Screenshot captured", screenshotBase64: screenshot };
+}
