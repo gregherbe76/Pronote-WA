@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, MoreHorizontal, Play, Trash2, Edit, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Plus, MoreHorizontal, Play, Trash2, Edit, Clock, CheckCircle2, XCircle, Copy } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const statusColors: Record<string, string> = {
@@ -43,6 +43,17 @@ export default function WorkflowsPage() {
         },
       }
     );
+  };
+
+  const handleDuplicate = async (id: number) => {
+    try {
+      const resp = await fetch(`/api/workflows/${id}/duplicate`, { method: "POST", headers: { "Content-Type": "application/json" } });
+      if (resp.ok) {
+        const data = await resp.json();
+        queryClient.invalidateQueries({ queryKey: getListWorkflowsQueryKey() });
+        navigate(`/workflows/${data.id}`);
+      }
+    } catch { /* ignore */ }
   };
 
   const handleDelete = (id: number) => {
@@ -94,6 +105,9 @@ export default function WorkflowsPage() {
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={() => navigate(`/workflows/${w.id}`)}>
                         <Edit className="w-4 h-4 mr-2" /> Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleDuplicate(w.id)}>
+                        <Copy className="w-4 h-4 mr-2" /> Dupliquer
                       </DropdownMenuItem>
                       <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(w.id)}>
                         <Trash2 className="w-4 h-4 mr-2" /> Delete

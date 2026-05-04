@@ -1,8 +1,8 @@
 import cron from "node-cron";
+import { eq } from "drizzle-orm";
+import { db, workflowsTable } from "@workspace/db";
 import { logger } from "./logger";
 import { runWorkflow } from "../routes/executions";
-
-const FAMILY_WORKFLOW_ID = 6;
 
 let scheduledTask: cron.ScheduledTask | null = null;
 
@@ -14,22 +14,32 @@ export function startScheduler() {
 
   scheduledTask = cron.schedule("0 16 * * 1-5", async () => {
     const day = new Date().toLocaleDateString("fr-FR", { weekday: "long" });
-    logger.info({ workflowId: FAMILY_WORKFLOW_ID, day }, "Cron: starting daily Pronote workflow");
+    logger.info({ day }, "Cron: running all active workflows");
 
-    try {
-      const result = await runWorkflow(FAMILY_WORKFLOW_ID);
-      logger.info(
-        { executionId: result.id, status: result.status, duration: result.duration },
-        "Cron: workflow completed",
-      );
-    } catch (err) {
-      logger.error({ err, workflowId: FAMILY_WORKFLOW_ID }, "Cron: workflow execution failed");
+    const activeWorkflows = await db
+      .select({ id: workflowsTable.id, name: workflowsTable.name })
+      .from(workflowsTable)
+      .where(eq(workflowsTable.status, "active"));
+
+    for (const wf of activeWorkflows) {
+      try {
+        logger.info({ workflowId: wf.id, name: wf.name }, "Cron: starting workflow");
+        const result = await runWorkflow(wf.id);
+        logger.info(
+          { workflowId: wf.id, executionId: result.id, status: result.status, duration: result.duration },
+          "Cron: workflow completed",
+        );
+      } catch (err) {
+        logger.error({ err, workflowId: wf.id, name: wf.name }, "Cron: workflow execution failed");
+      }
     }
+
+    logger.info({ count: activeWorkflows.length }, "Cron: all workflows processed");
   }, {
     timezone: "Europe/Luxembourg",
   });
 
-  logger.info("Scheduler started: Pronote Famille workflow runs Mon-Fri at 16:00 (Europe/Luxembourg)");
+  logger.info("Scheduler started: all active workflows run Mon-Fri at 16:00 (Europe/Luxembourg)");
 }
 
 export function stopScheduler() {

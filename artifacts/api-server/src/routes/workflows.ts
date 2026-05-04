@@ -220,6 +220,64 @@ router.put("/workflows/:workflowId", async (req, res) => {
   res.json(data);
 });
 
+router.post("/workflows/:workflowId/duplicate", async (req, res) => {
+  const workflowId = Number(req.params.workflowId);
+  const newName = typeof req.body?.name === "string" ? req.body.name : undefined;
+
+  const [original] = await db
+    .select()
+    .from(workflowsTable)
+    .where(eq(workflowsTable.id, workflowId));
+
+  if (!original) {
+    res.status(404).json({ message: "Workflow not found" });
+    return;
+  }
+
+  const [newWorkflow] = await db
+    .insert(workflowsTable)
+    .values({
+      name: newName || `${original.name} (copie)`,
+      description: original.description,
+      executionMode: original.executionMode,
+      status: "draft",
+    })
+    .returning();
+
+  const steps = await db
+    .select()
+    .from(workflowStepsTable)
+    .where(eq(workflowStepsTable.workflowId, workflowId))
+    .orderBy(workflowStepsTable.order);
+
+  for (const step of steps) {
+    await db.insert(workflowStepsTable).values({
+      workflowId: newWorkflow.id,
+      type: step.type,
+      label: step.label,
+      config: step.config,
+      order: step.order,
+      positionX: step.positionX,
+      positionY: step.positionY,
+    });
+  }
+
+  res.status(201).json({
+    id: newWorkflow.id,
+    name: newWorkflow.name,
+    description: newWorkflow.description,
+    status: newWorkflow.status,
+    executionMode: newWorkflow.executionMode,
+    schedule: newWorkflow.schedule ?? null,
+    lastRunAt: null,
+    stepCount: steps.length,
+    successCount: 0,
+    failureCount: 0,
+    createdAt: newWorkflow.createdAt.toISOString(),
+    updatedAt: newWorkflow.updatedAt.toISOString(),
+  });
+});
+
 router.delete("/workflows/:workflowId", async (req, res) => {
   const params = DeleteWorkflowParams.parse({ workflowId: Number(req.params.workflowId) });
 
