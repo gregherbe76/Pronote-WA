@@ -67,11 +67,38 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - The `send_message` step type in workflow execution automatically uses Unipile when `platform: "whatsapp"` is set. Falls back to env var defaults for account/chat IDs if not specified in step config.
 - The DSN auto-prepends `https://` if no scheme is present.
 
+## Browser Automation Engine
+
+- **Runtime**: Puppeteer-core + system Chromium (headless)
+- **Module**: `artifacts/api-server/src/lib/browser.ts`
+- **Step types**: `navigate`, `type`, `click`, `wait`, `extract`, `screenshot`, `send_message`
+- **Features**:
+  - `navigate`: goes to URL, supports `{{ENV_VAR}}` interpolation from context + `process.env`
+  - `type`: types text into a selector, supports `{{VAR}}` interpolation
+  - `click`: clicks a CSS selector (supports comma-separated fallback selectors)
+  - `wait`: waits for a CSS selector (`waitFor`) or URL change (`waitForUrl`), with configurable timeout
+  - `extract`: extracts text/HTML from selectors, OR runs custom JS via `script` config (for structured extraction)
+  - `screenshot`: captures JPEG screenshot (base64)
+  - `send_message`: sends via Unipile (WhatsApp) with `{{variable}}` interpolation in templates
+- **Variable interpolation**: `{{VAR_NAME}}` resolves from execution context first, then `process.env`
+
+## Pronote Vauban Workflow
+
+- **Workflow**: "Pronote Vauban → WhatsApp" (ID 1, 8 steps)
+- **Flow**: Login via ADFS (office365.vauban.lu) → Wait for Pronote SPA to render → Extract structured data from homepage widgets → Screenshot → Send formatted WhatsApp message
+- **ADFS selectors**: `#userNameInput`, `#passwordInput`, `#submitButton`
+- **Pronote widget selectors**: `.widget.edt` (schedule), `.widget.travailafaire` (homework), `.widget.notes` (grades), `.widget.viescolaire` (behavior)
+- **Secrets**: `PRONOTE_URL`, `PRONOTE_LOGIN`, `PRONOTE_PASSWORD` (one account → shows Marcel HERBE 6F)
+- **WhatsApp target**: "Le conseil 💻" group via Unipile (account `BVZgad8ATauFzUfKwCw4SQ`, chat `-oJw00uSXlO607-_1eNPtw`)
+
 ## Important Notes
 
 - The `lib/api-zod/src/index.ts` uses explicit `export type {...}` re-exports to avoid name collisions between Zod schema consts and their inferred types (CreateStepBody, CreateWorkflowBody, UpdateStepBody, UpdateWorkflowBody). This may be overwritten on codegen re-runs.
 - The `.replit` file needed a manual port mapping entry for browser-bridge (port 22201 → external 3000) since the artifact system didn't auto-add it.
 - Error handling: centralized Express error middleware in `app.ts` catches ZodError (→ 400) and unhandled errors (→ 500). Express 5 auto-forwards async rejections.
 - Workflows list uses batched aggregate queries (not N+1) for step/execution counts.
+- Unipile env vars are read dynamically (not cached at module load) so secrets added after server start are picked up on restart.
+- Pronote is a heavy JS SPA — after ADFS redirect, widgets take ~4s to render. The wait step uses `.widget.travailafaire` selector to ensure full load before extraction.
+- The `--single-process` Chromium flag was removed as it prevented JS execution in Pronote's SPA.
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.

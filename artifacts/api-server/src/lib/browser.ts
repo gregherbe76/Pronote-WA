@@ -35,7 +35,6 @@ export async function getBrowser(): Promise<Browser> {
       "--disable-dev-shm-usage",
       "--disable-gpu",
       "--disable-software-rasterizer",
-      "--single-process",
     ],
   });
 
@@ -137,16 +136,32 @@ export async function executeWait(
 
   if (waitFor) {
     try {
-      await page.waitForSelector(waitFor, { timeout: duration + 5000 });
-      return { message: `Element ${waitFor} found` };
+      await page.waitForSelector(waitFor, { timeout: duration + 10000 });
+      return { message: `Element ${waitFor} found`, url: page.url() };
     } catch {
       await new Promise((r) => setTimeout(r, duration));
-      return { message: `Waited ${duration}ms (selector ${waitFor} not found, continued)` };
+      return { message: `Waited ${duration}ms (selector ${waitFor} not found, continued)`, url: page.url() };
     }
   }
 
   await new Promise((r) => setTimeout(r, duration));
-  return { message: `Waited ${duration}ms` };
+  return { message: `Waited ${duration}ms`, url: page.url() };
+}
+
+export async function waitForNavigation(
+  page: Page,
+  urlContains: string,
+  timeout = 30000,
+): Promise<Record<string, unknown>> {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (page.url().includes(urlContains)) {
+      await new Promise((r) => setTimeout(r, 3000));
+      return { message: `Page URL contains "${urlContains}"`, url: page.url() };
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return { message: `Timeout waiting for URL containing "${urlContains}"`, url: page.url() };
 }
 
 export async function executeExtract(
@@ -157,10 +172,17 @@ export async function executeExtract(
   const selector = config.selector;
   const variable = config.variable;
   const format = config.format ?? "text";
+  const script = config.script as string | undefined;
 
   let extracted = "";
 
-  if (selector) {
+  if (script) {
+    const fn = new Function("return " + script)();
+    extracted = await page.evaluate(fn);
+    if (typeof extracted !== "string") {
+      extracted = JSON.stringify(extracted);
+    }
+  } else if (selector) {
     const selectors = selector.split(",").map((s) => s.trim());
     for (const sel of selectors) {
       try {
@@ -192,7 +214,7 @@ export async function executeExtract(
   }
 
   return {
-    message: `Extracted ${extracted.length} chars from ${selector ?? "page"}`,
+    message: `Extracted ${extracted.length} chars from ${script ? "script" : selector ?? "page"}`,
     variable,
     preview: extracted.substring(0, 500),
   };

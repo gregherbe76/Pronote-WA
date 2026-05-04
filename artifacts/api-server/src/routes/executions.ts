@@ -16,6 +16,7 @@ import {
   executeType,
   executeClick,
   executeWait,
+  waitForNavigation,
   executeExtract,
   executeScreenshot,
 } from "../lib/browser";
@@ -76,6 +77,10 @@ async function executeStep(
 
     case "wait": {
       if (!page) throw new Error("No browser page available");
+      if (config.waitForUrl) {
+        const output = await waitForNavigation(page, config.waitForUrl as string, (config.duration ?? 30000));
+        return { output };
+      }
       const output = await executeWait(page, config);
       return { output };
     }

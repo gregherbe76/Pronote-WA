@@ -1,23 +1,28 @@
 import { logger } from "./logger";
 
-const UNIPILE_API_KEY = process.env.UNIPILE_API_KEY ?? "";
-const UNIPILE_DSN = process.env.UNIPILE_DSN ?? "";
-const UNIPILE_WHATSAPP_ACCOUNT_ID = process.env.UNIPILE_WHATSAPP_ACCOUNT_ID ?? "";
-const UNIPILE_WHATSAPP_CHAT_ID = process.env.UNIPILE_WHATSAPP_CHAT_ID ?? "";
+function getApiKey(): string {
+  return process.env.UNIPILE_API_KEY ?? "";
+}
+
+function getDsn(): string {
+  return process.env.UNIPILE_DSN ?? "";
+}
 
 function getBaseUrl(): string {
-  if (!UNIPILE_DSN) throw new Error("UNIPILE_DSN is not configured");
-  let dsn = UNIPILE_DSN.trim().replace(/\/+$/, "");
-  if (!dsn.startsWith("http://") && !dsn.startsWith("https://")) {
-    dsn = `https://${dsn}`;
+  const dsn = getDsn();
+  if (!dsn) throw new Error("UNIPILE_DSN is not configured");
+  let cleaned = dsn.trim().replace(/\/+$/, "");
+  if (!cleaned.startsWith("http://") && !cleaned.startsWith("https://")) {
+    cleaned = `https://${cleaned}`;
   }
-  return dsn;
+  return cleaned;
 }
 
 function getHeaders(): Record<string, string> {
-  if (!UNIPILE_API_KEY) throw new Error("UNIPILE_API_KEY is not configured");
+  const apiKey = getApiKey();
+  if (!apiKey) throw new Error("UNIPILE_API_KEY is not configured");
   return {
-    "X-API-KEY": UNIPILE_API_KEY,
+    "X-API-KEY": apiKey,
     "Content-Type": "application/json",
     Accept: "application/json",
   };
@@ -132,12 +137,12 @@ export async function sendNewChat(
 }
 
 export function isConfigured(): boolean {
-  return Boolean(UNIPILE_API_KEY && UNIPILE_DSN);
+  return Boolean(getApiKey() && getDsn());
 }
 
 export function getWhatsAppDefaults(): { accountId: string; chatId: string } {
   return {
-    accountId: UNIPILE_WHATSAPP_ACCOUNT_ID,
-    chatId: UNIPILE_WHATSAPP_CHAT_ID,
+    accountId: process.env.UNIPILE_WHATSAPP_ACCOUNT_ID ?? "",
+    chatId: process.env.UNIPILE_WHATSAPP_CHAT_ID ?? "",
   };
 }
