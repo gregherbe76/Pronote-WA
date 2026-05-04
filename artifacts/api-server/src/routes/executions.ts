@@ -117,7 +117,7 @@ async function executeStep(
         output: {
           message: `AI analysis complete (${result.length} chars)`,
           variable: outputVar,
-          preview: result.substring(0, 500),
+          preview: result,
         },
       };
     }
