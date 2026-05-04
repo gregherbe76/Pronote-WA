@@ -112,6 +112,12 @@ export async function executeClick(
   page: Page,
   config: StepConfig,
 ): Promise<Record<string, unknown>> {
+  if (config.script) {
+    const fn = new Function(`return (${config.script})`)();
+    const result = await page.evaluate(fn);
+    return { message: `Clicked via script`, result };
+  }
+
   const selector = config.selector;
   if (!selector) throw new Error("Click step requires a selector");
 
