@@ -21,7 +21,7 @@ export type Workflow = typeof workflowsTable.$inferSelect;
 export const workflowStepsTable = pgTable("workflow_steps", {
   id: serial("id").primaryKey(),
   workflowId: integer("workflow_id").notNull().references(() => workflowsTable.id, { onDelete: "cascade" }),
-  type: text("type", { enum: ["navigate", "click", "type", "extract", "wait", "screenshot", "condition", "loop", "send_message"] }).notNull(),
+  type: text("type", { enum: ["navigate", "click", "type", "extract", "wait", "screenshot", "condition", "loop", "send_message", "ai_analyze"] }).notNull(),
   label: text("label").notNull(),
   config: jsonb("config").notNull().default({}),
   positionX: integer("position_x").notNull().default(0),

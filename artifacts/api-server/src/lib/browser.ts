@@ -55,7 +55,8 @@ export async function closeBrowser(): Promise<void> {
 
 export async function createPage(): Promise<Page> {
   const browser = await getBrowser();
-  const page = await browser.newPage();
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
   await page.setViewport({ width: 1280, height: 800 });
   await page.setUserAgent(
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
@@ -200,10 +201,12 @@ export async function executeExtract(
   }
 
   if (!extracted) {
-    extracted = await page.evaluate(() => {
-      const main = document.querySelector("main, .main, #main, .content, .container");
-      return main ? main.textContent?.trim() ?? "" : document.body.textContent?.trim() ?? "";
-    });
+    extracted = await page.evaluate(`
+      (() => {
+        const main = document.querySelector("main, .main, #main, .content, .container");
+        return main ? main.textContent?.trim() ?? "" : document.body.textContent?.trim() ?? "";
+      })()
+    `) as string;
     if (extracted.length > 2000) {
       extracted = extracted.substring(0, 2000) + "...";
     }

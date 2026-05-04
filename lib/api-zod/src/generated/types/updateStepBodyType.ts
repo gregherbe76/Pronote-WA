@@ -19,4 +19,5 @@ export const UpdateStepBodyType = {
   condition: "condition",
   loop: "loop",
   send_message: "send_message",
+  ai_analyze: "ai_analyze",
 } as const;

@@ -9,6 +9,7 @@ import {
   GetExecutionResponse,
 } from "@workspace/api-zod";
 import * as unipile from "../lib/unipile";
+import * as ai from "../lib/anthropic";
 import { logger } from "../lib/logger";
 import {
   createPage,
@@ -95,6 +96,28 @@ async function executeStep(
       if (!page) throw new Error("No browser page available");
       const output = await executeScreenshot(page);
       return { output };
+    }
+
+    case "ai_analyze": {
+      if (!ai.isConfigured()) {
+        return { output: { message: "AI not configured (Anthropic integration missing)" } };
+      }
+      const prompt = interpolate(typeof config.prompt === "string" ? config.prompt : "", context);
+      const inputVar = typeof config.inputVariable === "string" ? config.inputVariable : "pronote_content";
+      const outputVar = typeof config.variable === "string" ? config.variable : "ai_analysis";
+      const inputData = context[inputVar] ?? "";
+      if (!inputData) {
+        return { output: { message: `No data in variable "${inputVar}"`, variable: outputVar } };
+      }
+      const result = await ai.analyzeWithClaude(prompt, inputData);
+      context[outputVar] = result;
+      return {
+        output: {
+          message: `AI analysis complete (${result.length} chars)`,
+          variable: outputVar,
+          preview: result.substring(0, 500),
+        },
+      };
     }
 
     case "condition":
@@ -225,9 +248,11 @@ router.post("/workflows/:workflowId/execute", async (req, res) => {
   } finally {
     if (page) {
       try {
+        const ctx = page.browserContext();
         await page.close();
+        await ctx.close();
       } catch {
-        logger.warn("Failed to close browser page");
+        logger.warn("Failed to close browser page/context");
       }
     }
   }

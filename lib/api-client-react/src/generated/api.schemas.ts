@@ -55,6 +55,7 @@ export const WorkflowStepType = {
   condition: "condition",
   loop: "loop",
   send_message: "send_message",
+  ai_analyze: "ai_analyze",
 } as const;
 
 export type WorkflowStepConfig = { [key: string]: unknown };
@@ -134,6 +135,7 @@ export const CreateStepBodyType = {
   condition: "condition",
   loop: "loop",
   send_message: "send_message",
+  ai_analyze: "ai_analyze",
 } as const;
 
 export type CreateStepBodyConfig = { [key: string]: unknown };
@@ -165,6 +167,7 @@ export const UpdateStepBodyType = {
   condition: "condition",
   loop: "loop",
   send_message: "send_message",
+  ai_analyze: "ai_analyze",
 } as const;
 
 export type UpdateStepBodyConfig = { [key: string]: unknown };

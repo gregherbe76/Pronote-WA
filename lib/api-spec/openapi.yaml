@@ -453,7 +453,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [navigate, click, type, extract, wait, screenshot, condition, loop, send_message]
+          enum: [navigate, click, type, extract, wait, screenshot, condition, loop, send_message, ai_analyze]
         label:
           type: string
         config:
@@ -490,7 +490,7 @@ components:
       properties:
         type:
           type: string
-          enum: [navigate, click, type, extract, wait, screenshot, condition, loop, send_message]
+          enum: [navigate, click, type, extract, wait, screenshot, condition, loop, send_message, ai_analyze]
         label:
           type: string
         config:
@@ -521,7 +521,7 @@ components:
       properties:
         type:
           type: string
-          enum: [navigate, click, type, extract, wait, screenshot, condition, loop, send_message]
+          enum: [navigate, click, type, extract, wait, screenshot, condition, loop, send_message, ai_analyze]
         label:
           type: string
         config:

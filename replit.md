@@ -71,7 +71,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 - **Runtime**: Puppeteer-core + system Chromium (headless)
 - **Module**: `artifacts/api-server/src/lib/browser.ts`
-- **Step types**: `navigate`, `type`, `click`, `wait`, `extract`, `screenshot`, `send_message`
+- **Step types**: `navigate`, `type`, `click`, `wait`, `extract`, `screenshot`, `send_message`, `ai_analyze`
 - **Features**:
   - `navigate`: goes to URL, supports `{{ENV_VAR}}` interpolation from context + `process.env`
   - `type`: types text into a selector, supports `{{VAR}}` interpolation
@@ -80,12 +80,15 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
   - `extract`: extracts text/HTML from selectors, OR runs custom JS via `script` config (for structured extraction)
   - `screenshot`: captures JPEG screenshot (base64)
   - `send_message`: sends via Unipile (WhatsApp) with `{{variable}}` interpolation in templates
+  - `ai_analyze`: sends data to Claude (Anthropic) for AI analysis; config: `prompt`, `inputVariable`, `variable` (output)
 - **Variable interpolation**: `{{VAR_NAME}}` resolves from execution context first, then `process.env`
 
 ## Pronote Vauban Workflow
 
-- **Workflow**: "Pronote Vauban → WhatsApp" (ID 1, 8 steps)
-- **Flow**: Login via ADFS (office365.vauban.lu) → Wait for Pronote SPA to render → Extract structured data from homepage widgets → Screenshot → Send formatted WhatsApp message
+- **Workflow**: "Pronote Vauban → WhatsApp" (ID 1, 9 steps)
+- **Flow**: Login via ADFS (office365.vauban.lu) → Wait for Pronote SPA to render → Extract structured data → AI analysis (Claude) → Screenshot → Send AI-formatted WhatsApp message
+- **AI Analysis**: Claude analyzes extracted Pronote data considering Marcel's football schedule (Mon/Wed 17h), flags heavy homework, congratulates good grades, alerts on bad grades, highlights punishments
+- **AI module**: `artifacts/api-server/src/lib/anthropic.ts` — uses Replit AI Integrations proxy (env: `AI_INTEGRATIONS_ANTHROPIC_BASE_URL`, `AI_INTEGRATIONS_ANTHROPIC_API_KEY`)
 - **ADFS selectors**: `#userNameInput`, `#passwordInput`, `#submitButton`
 - **Pronote widget selectors**: `.widget.edt` (schedule), `.widget.travailafaire` (homework), `.widget.notes` (grades), `.widget.viescolaire` (behavior)
 - **Secrets**: `PRONOTE_URL`, `PRONOTE_LOGIN`, `PRONOTE_PASSWORD` (one account → shows Marcel HERBE 6F)
