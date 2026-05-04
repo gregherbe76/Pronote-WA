@@ -83,16 +83,29 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
   - `ai_analyze`: sends data to Claude (Anthropic) for AI analysis; config: `prompt`, `inputVariable`, `variable` (output)
 - **Variable interpolation**: `{{VAR_NAME}}` resolves from execution context first, then `process.env`
 
-## Pronote Vauban Workflow
+## Pronote Workflows
 
-- **Workflow**: "Pronote Vauban → WhatsApp" (ID 1, 9 steps)
-- **Flow**: Login via ADFS (office365.vauban.lu) → Wait for Pronote SPA to render → Extract structured data → AI analysis (Claude) → Screenshot → Send AI-formatted WhatsApp message
-- **AI Analysis**: Claude analyzes extracted Pronote data considering Marcel's football schedule (Mon/Wed 17h), flags heavy homework, congratulates good grades, alerts on bad grades, highlights punishments
-- **AI module**: `artifacts/api-server/src/lib/anthropic.ts` — uses Replit AI Integrations proxy (env: `AI_INTEGRATIONS_ANTHROPIC_BASE_URL`, `AI_INTEGRATIONS_ANTHROPIC_API_KEY`)
+- **Account**: Parent account (M. HERBE Gregory) with 3 children: Auguste (CM1_D), Charles (5A), Marcel (6F)
 - **ADFS selectors**: `#userNameInput`, `#passwordInput`, `#submitButton`
-- **Pronote widget selectors**: `.widget.edt` (schedule), `.widget.travailafaire` (homework), `.widget.notes` (grades), `.widget.viescolaire` (behavior)
-- **Secrets**: `PRONOTE_URL`, `PRONOTE_LOGIN`, `PRONOTE_PASSWORD` (one account → shows Marcel HERBE 6F)
-- **WhatsApp target**: "Le conseil 💻" group via Unipile (account `BVZgad8ATauFzUfKwCw4SQ`, chat `-oJw00uSXlO607-_1eNPtw`)
+- **Child selector**: `.item-menu_niveau1.is-member-accueil` menu items, clicked via script matching child name
+- **Secrets**: `PRONOTE_URL`, `PRONOTE_LOGIN`, `PRONOTE_PASSWORD`, `CHARLES_NUMBER`, `MARCEL_NUMBER`
+- **AI module**: `artifacts/api-server/src/lib/anthropic.ts` — Replit AI Integrations proxy
+- **WhatsApp group**: "Le conseil" via Unipile (account `BVZgad8ATauFzUfKwCw4SQ`, chat `-oJw00uSXlO607-_1eNPtw`)
+
+### Workflow "Pronote Famille → WhatsApp" (ID 6, 17 steps) — PRIMARY
+- **Flow**: Login → Select Marcel → Extract → Select Charles → Extract → 3x AI analysis → 3x Send WhatsApp
+- **3 messages**:
+  1. **Le Conseil (parents)**: résumé court par enfant — notes, punitions, retards, devoirs importants
+  2. **Marcel direct**: ton grand frère, refs PSG/Dembélé+mode, foot lundi/mercredi, aide devoirs
+  3. **Charles direct**: ton grand frère mature, refs PSG, foot mardi/vendredi, planning organisation
+- **Duration**: ~50 seconds
+
+### Workflow "Pronote Vauban → WhatsApp" (ID 1, 11 steps) — Marcel only
+### Workflow "Pronote Charles → WhatsApp" (ID 5, 11 steps) — Charles only
+
+## Send Message Features
+- `send_message` step supports `phoneNumber` config for direct WhatsApp messages via `sendNewChat`
+- `ai_analyze` step supports comma-separated `inputVariable` for combining multiple data sources
 
 ## Important Notes
 

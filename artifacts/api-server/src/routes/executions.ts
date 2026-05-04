@@ -103,12 +103,14 @@ async function executeStep(
         return { output: { message: "AI not configured (Anthropic integration missing)" } };
       }
       const prompt = interpolate(typeof config.prompt === "string" ? config.prompt : "", context);
-      const inputVar = typeof config.inputVariable === "string" ? config.inputVariable : "pronote_content";
+      const inputVarRaw = typeof config.inputVariable === "string" ? config.inputVariable : "pronote_content";
       const outputVar = typeof config.variable === "string" ? config.variable : "ai_analysis";
-      const inputData = context[inputVar] ?? "";
-      if (!inputData) {
-        return { output: { message: `No data in variable "${inputVar}"`, variable: outputVar } };
+      const inputVars = inputVarRaw.split(",").map((v: string) => v.trim());
+      const inputParts = inputVars.map((v: string) => context[v] ?? "").filter(Boolean);
+      if (!inputParts.length) {
+        return { output: { message: `No data in variable(s) "${inputVarRaw}"`, variable: outputVar } };
       }
+      const inputData = inputParts.join("\n\n---\n\n");
       const result = await ai.analyzeWithClaude(prompt, inputData);
       context[outputVar] = result;
       return {
@@ -130,9 +132,21 @@ async function executeStep(
       if (config.platform === "whatsapp" && unipile.isConfigured()) {
         const defaults = unipile.getWhatsAppDefaults();
         const accountId = config.accountId || defaults.accountId;
-        const chatId = config.chatId || defaults.chatId;
         const text = interpolate(config.template ?? "", context);
+        const phoneNumber = config.phoneNumber ? interpolate(config.phoneNumber as string, context) : undefined;
 
+        if (phoneNumber) {
+          const result = await unipile.sendNewChat(accountId, phoneNumber, text);
+          return {
+            output: {
+              message: `WhatsApp sent to ${phoneNumber} via Unipile`,
+              chatId: result.chat_id,
+              provider: "unipile",
+            },
+          };
+        }
+
+        const chatId = config.chatId || defaults.chatId;
         if (!accountId || !chatId) {
           return {
             output: {
