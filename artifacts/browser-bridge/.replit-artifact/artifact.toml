@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "BrowserBridge"
+version = "1.0.0"
+id = "artifacts/browser-bridge"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22201
+
+[services.development]
+run = "pnpm --filter @workspace/browser-bridge run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/browser-bridge", "run", "build" ]
+publicDir = "artifacts/browser-bridge/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22201"
+BASE_PATH = "/"

@@ -3,13 +3,22 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: BrowserBridge - Browser automation platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: workflows
+    description: Workflow management
+  - name: steps
+    description: Workflow step management
+  - name: executions
+    description: Workflow execution management
+  - name: dashboard
+    description: Dashboard and summary endpoints
+
 paths:
   /healthz:
     get:
@@ -24,6 +33,317 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /workflows:
+    get:
+      operationId: listWorkflows
+      tags: [workflows]
+      summary: List all workflows
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, paused, draft]
+      responses:
+        "200":
+          description: List of workflows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Workflow"
+    post:
+      operationId: createWorkflow
+      tags: [workflows]
+      summary: Create a new workflow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWorkflowBody"
+      responses:
+        "201":
+          description: Workflow created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+
+  /workflows/{workflowId}:
+    get:
+      operationId: getWorkflow
+      tags: [workflows]
+      summary: Get a workflow by ID
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Workflow details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowWithSteps"
+        "404":
+          description: Not found
+    put:
+      operationId: updateWorkflow
+      tags: [workflows]
+      summary: Update a workflow
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWorkflowBody"
+      responses:
+        "200":
+          description: Updated workflow
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+    delete:
+      operationId: deleteWorkflow
+      tags: [workflows]
+      summary: Delete a workflow
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /workflows/{workflowId}/steps:
+    get:
+      operationId: listSteps
+      tags: [steps]
+      summary: List steps for a workflow
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of steps
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkflowStep"
+    post:
+      operationId: createStep
+      tags: [steps]
+      summary: Add a step to a workflow
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStepBody"
+      responses:
+        "201":
+          description: Step created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowStep"
+
+  /workflows/{workflowId}/steps/{stepId}:
+    put:
+      operationId: updateStep
+      tags: [steps]
+      summary: Update a step
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: stepId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStepBody"
+      responses:
+        "200":
+          description: Updated step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowStep"
+    delete:
+      operationId: deleteStep
+      tags: [steps]
+      summary: Delete a step
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: stepId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /workflows/{workflowId}/execute:
+    post:
+      operationId: executeWorkflow
+      tags: [executions]
+      summary: Execute a workflow
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Execution started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Execution"
+
+  /executions:
+    get:
+      operationId: listExecutions
+      tags: [executions]
+      summary: List all executions
+      parameters:
+        - name: workflowId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, running, success, failed]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of executions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Execution"
+
+  /executions/{executionId}:
+    get:
+      operationId: getExecution
+      tags: [executions]
+      summary: Get execution details with logs
+      parameters:
+        - name: executionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Execution with logs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExecutionWithLogs"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary stats
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Get recent execution activity
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  /dashboard/execution-stats:
+    get:
+      operationId: getExecutionStats
+      tags: [dashboard]
+      summary: Get execution statistics over time
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 7
+      responses:
+        "200":
+          description: Execution stats by day
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExecutionStat"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +354,340 @@ components:
       required:
         - status
 
+    Workflow:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [active, paused, draft]
+        executionMode:
+          type: string
+          enum: [server, client, both]
+        schedule:
+          type: string
+          nullable: true
+        lastRunAt:
+          type: string
+          format: date-time
+          nullable: true
+        stepCount:
+          type: integer
+        successCount:
+          type: integer
+        failureCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - description
+        - status
+        - executionMode
+        - stepCount
+        - successCount
+        - failureCount
+        - createdAt
+        - updatedAt
+
+    WorkflowWithSteps:
+      allOf:
+        - $ref: "#/components/schemas/Workflow"
+        - type: object
+          properties:
+            steps:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkflowStep"
+          required:
+            - steps
+
+    CreateWorkflowBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        executionMode:
+          type: string
+          enum: [server, client, both]
+          default: server
+      required:
+        - name
+        - description
+
+    UpdateWorkflowBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [active, paused, draft]
+        executionMode:
+          type: string
+          enum: [server, client, both]
+        schedule:
+          type: string
+          nullable: true
+
+    WorkflowStep:
+      type: object
+      properties:
+        id:
+          type: integer
+        workflowId:
+          type: integer
+        type:
+          type: string
+          enum: [navigate, click, type, extract, wait, screenshot, condition, loop, send_message]
+        label:
+          type: string
+        config:
+          type: object
+          additionalProperties: true
+        position:
+          type: object
+          properties:
+            x:
+              type: number
+            y:
+              type: number
+          required: [x, y]
+        order:
+          type: integer
+        parentStepId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - workflowId
+        - type
+        - label
+        - config
+        - position
+        - order
+        - createdAt
+
+    CreateStepBody:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [navigate, click, type, extract, wait, screenshot, condition, loop, send_message]
+        label:
+          type: string
+        config:
+          type: object
+          additionalProperties: true
+        position:
+          type: object
+          properties:
+            x:
+              type: number
+            y:
+              type: number
+          required: [x, y]
+        order:
+          type: integer
+        parentStepId:
+          type: integer
+          nullable: true
+      required:
+        - type
+        - label
+        - config
+        - position
+        - order
+
+    UpdateStepBody:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [navigate, click, type, extract, wait, screenshot, condition, loop, send_message]
+        label:
+          type: string
+        config:
+          type: object
+          additionalProperties: true
+        position:
+          type: object
+          properties:
+            x:
+              type: number
+            y:
+              type: number
+          required: [x, y]
+        order:
+          type: integer
+        parentStepId:
+          type: integer
+          nullable: true
+
+    Execution:
+      type: object
+      properties:
+        id:
+          type: integer
+        workflowId:
+          type: integer
+        workflowName:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, success, failed]
+        mode:
+          type: string
+          enum: [server, client]
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        duration:
+          type: integer
+          nullable: true
+          description: Duration in milliseconds
+        error:
+          type: string
+          nullable: true
+      required:
+        - id
+        - workflowId
+        - workflowName
+        - status
+        - mode
+        - startedAt
+
+    ExecutionWithLogs:
+      allOf:
+        - $ref: "#/components/schemas/Execution"
+        - type: object
+          properties:
+            logs:
+              type: array
+              items:
+                $ref: "#/components/schemas/ExecutionLog"
+          required:
+            - logs
+
+    ExecutionLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        executionId:
+          type: integer
+        stepId:
+          type: integer
+        stepLabel:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, success, failed, skipped]
+        output:
+          type: object
+          additionalProperties: true
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - executionId
+        - stepId
+        - stepLabel
+        - status
+        - startedAt
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalWorkflows:
+          type: integer
+        activeWorkflows:
+          type: integer
+        totalExecutions:
+          type: integer
+        successRate:
+          type: number
+          format: float
+        executionsToday:
+          type: integer
+        failuresToday:
+          type: integer
+      required:
+        - totalWorkflows
+        - activeWorkflows
+        - totalExecutions
+        - successRate
+        - executionsToday
+        - failuresToday
+
+    ActivityItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [execution_started, execution_completed, execution_failed, workflow_created, workflow_updated]
+        message:
+          type: string
+        workflowId:
+          type: integer
+        workflowName:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+      required:
+        - id
+        - type
+        - message
+        - workflowId
+        - workflowName
+        - timestamp
+
+    ExecutionStat:
+      type: object
+      properties:
+        date:
+          type: string
+        total:
+          type: integer
+        success:
+          type: integer
+        failed:
+          type: integer
+      required:
+        - date
+        - total
+        - success
+        - failed
