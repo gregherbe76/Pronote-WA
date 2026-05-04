@@ -181,23 +181,20 @@ async function executeStep(
 
 const router: IRouter = Router();
 
-router.post("/workflows/:workflowId/execute", async (req, res) => {
-  const params = ExecuteWorkflowParams.parse({ workflowId: Number(req.params.workflowId) });
-
+export async function runWorkflow(workflowId: number) {
   const [workflow] = await db
     .select()
     .from(workflowsTable)
-    .where(eq(workflowsTable.id, params.workflowId));
+    .where(eq(workflowsTable.id, workflowId));
 
   if (!workflow) {
-    res.status(404).json({ message: "Workflow not found" });
-    return;
+    throw new Error(`Workflow ${workflowId} not found`);
   }
 
   const steps = await db
     .select()
     .from(workflowStepsTable)
-    .where(eq(workflowStepsTable.workflowId, params.workflowId))
+    .where(eq(workflowStepsTable.workflowId, workflowId))
     .orderBy(workflowStepsTable.order);
 
   const startTime = new Date();
@@ -205,7 +202,7 @@ router.post("/workflows/:workflowId/execute", async (req, res) => {
   const [execution] = await db
     .insert(executionsTable)
     .values({
-      workflowId: params.workflowId,
+      workflowId,
       status: "running",
       mode: workflow.executionMode === "both" ? "server" : (workflow.executionMode as "server" | "client"),
     })
@@ -223,7 +220,7 @@ router.post("/workflows/:workflowId/execute", async (req, res) => {
   try {
     if (hasBrowserSteps) {
       page = await createPage();
-      logger.info({ workflowId: params.workflowId, executionId: execution.id }, "Browser page created for execution");
+      logger.info({ workflowId, executionId: execution.id }, "Browser page created for execution");
     }
 
     for (const step of steps) {
@@ -287,9 +284,9 @@ router.post("/workflows/:workflowId/execute", async (req, res) => {
   await db
     .update(workflowsTable)
     .set({ lastRunAt: endTime, updatedAt: endTime })
-    .where(eq(workflowsTable.id, params.workflowId));
+    .where(eq(workflowsTable.id, workflowId));
 
-  res.status(201).json({
+  return {
     id: updatedExecution.id,
     workflowId: updatedExecution.workflowId,
     workflowName: workflow.name,
@@ -299,7 +296,13 @@ router.post("/workflows/:workflowId/execute", async (req, res) => {
     completedAt: updatedExecution.completedAt?.toISOString() ?? null,
     duration: updatedExecution.duration ?? null,
     error: updatedExecution.error ?? null,
-  });
+  };
+}
+
+router.post("/workflows/:workflowId/execute", async (req, res) => {
+  const params = ExecuteWorkflowParams.parse({ workflowId: Number(req.params.workflowId) });
+  const result = await runWorkflow(params.workflowId);
+  res.status(201).json(result);
 });
 
 router.get("/executions", async (req, res) => {
