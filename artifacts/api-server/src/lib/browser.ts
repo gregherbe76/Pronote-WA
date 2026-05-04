@@ -100,8 +100,7 @@ export async function executeType(
   const selector = config.selector;
   if (!selector) throw new Error("Type step requires a selector");
 
-  let value = config.value ?? "";
-  value = value.replace(/\{\{(\w+)\}\}/g, (_, key: string) => context[key] ?? `{{${key}}}`);
+  const value = config.value ?? "";
 
   await page.waitForSelector(selector, { timeout: 10000 });
   await page.click(selector, { count: 3 });

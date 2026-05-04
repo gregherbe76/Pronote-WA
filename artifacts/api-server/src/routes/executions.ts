@@ -39,7 +39,11 @@ interface StepConfig {
 }
 
 function interpolate(text: string, context: Record<string, string>): string {
-  return text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => context[key] ?? `{{${key}}}`);
+  return text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
+    if (context[key] !== undefined) return context[key];
+    if (process.env[key] !== undefined) return process.env[key]!;
+    return `{{${key}}}`;
+  });
 }
 
 async function executeStep(
@@ -52,7 +56,8 @@ async function executeStep(
   switch (step.type) {
     case "navigate": {
       if (!page) throw new Error("No browser page available");
-      const output = await executeNavigate(page, config);
+      const navConfig = { ...config, url: config.url ? interpolate(config.url, context) : config.url };
+      const output = await executeNavigate(page, navConfig);
       return { output };
     }
 
@@ -64,7 +69,8 @@ async function executeStep(
 
     case "type": {
       if (!page) throw new Error("No browser page available");
-      const output = await executeType(page, config, context);
+      const typeConfig = { ...config, value: config.value ? interpolate(config.value, context) : config.value };
+      const output = await executeType(page, typeConfig, context);
       return { output };
     }
 
