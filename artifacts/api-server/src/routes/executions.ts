@@ -102,7 +102,14 @@ async function executeStep(
       if (!ai.isConfigured()) {
         return { output: { message: "AI not configured (Anthropic integration missing)" } };
       }
-      const prompt = interpolate(typeof config.prompt === "string" ? config.prompt : "", context);
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("fr-FR", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "Europe/Luxembourg" });
+      const timeStr = now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Luxembourg" });
+      const tomorrowDate = new Date(now.getTime() + 86400000);
+      const tomorrowStr = tomorrowDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Luxembourg" });
+      const dateContext = `Nous sommes le ${dateStr}, il est ${timeStr}. Demain c'est ${tomorrowStr}. Concentre-toi sur les devoirs à faire pour DEMAIN et les jours suivants, pas ceux qui étaient pour aujourd'hui (déjà passés).`;
+      const rawPrompt = interpolate(typeof config.prompt === "string" ? config.prompt : "", context);
+      const prompt = `${dateContext}\n\n${rawPrompt}`;
       const inputVarRaw = typeof config.inputVariable === "string" ? config.inputVariable : "pronote_content";
       const outputVar = typeof config.variable === "string" ? config.variable : "ai_analysis";
       const inputVars = inputVarRaw.split(",").map((v: string) => v.trim());
