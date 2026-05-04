@@ -12,7 +12,7 @@ export function startScheduler() {
     return;
   }
 
-  scheduledTask = cron.schedule("0 16 * * 1-5", async () => {
+  scheduledTask = cron.schedule("0 18 * * 1-5", async () => {
     const day = new Date().toLocaleDateString("fr-FR", { weekday: "long" });
     logger.info({ day }, "Cron: running all active workflows");
 
@@ -39,7 +39,7 @@ export function startScheduler() {
     timezone: "Europe/Luxembourg",
   });
 
-  logger.info("Scheduler started: all active workflows run Mon-Fri at 16:00 (Europe/Luxembourg)");
+  logger.info("Scheduler started: all active workflows run Mon-Fri at 18:00 (Europe/Luxembourg)");
 }
 
 export function stopScheduler() {
