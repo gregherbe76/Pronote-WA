@@ -5,6 +5,7 @@ import stepsRouter from "./steps";
 import executionsRouter from "./executions";
 import dashboardRouter from "./dashboard";
 import messagingRouter from "./messaging";
+import cronRouter from "./cron";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(stepsRouter);
 router.use(executionsRouter);
 router.use(dashboardRouter);
 router.use(messagingRouter);
+router.use(cronRouter);
 
 export default router;
