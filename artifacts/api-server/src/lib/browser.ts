@@ -25,10 +25,10 @@ export async function getBrowser(): Promise<Browser> {
     return browserInstance;
   }
 
-  logger.info("Launching headless Chromium");
-  browserInstance = await puppeteer.launch({
+  const launchOpts = {
     executablePath: CHROMIUM_PATH,
     headless: true,
+    timeout: 90000,
     args: [
       "--no-sandbox",
       "--disable-setuid-sandbox",
@@ -36,14 +36,25 @@ export async function getBrowser(): Promise<Browser> {
       "--disable-gpu",
       "--disable-software-rasterizer",
     ],
-  });
+  };
 
-  browserInstance.on("disconnected", () => {
-    logger.info("Browser disconnected");
-    browserInstance = null;
-  });
-
-  return browserInstance;
+  let lastErr: unknown = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      logger.info({ attempt }, "Launching headless Chromium");
+      browserInstance = await puppeteer.launch(launchOpts);
+      browserInstance.on("disconnected", () => {
+        logger.info("Browser disconnected");
+        browserInstance = null;
+      });
+      return browserInstance;
+    } catch (err) {
+      lastErr = err;
+      logger.warn({ err, attempt }, "Chromium launch failed, retrying");
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+  throw lastErr;
 }
 
 export async function closeBrowser(): Promise<void> {
@@ -87,7 +98,7 @@ export async function executeNavigate(
 ): Promise<Record<string, unknown>> {
   const url = config.url;
   if (!url) throw new Error("Navigate step requires a url");
-  await page.goto(url, { waitUntil: "networkidle2", timeout: 30000 });
+  await page.goto(url, { waitUntil: "networkidle2", timeout: 90000 });
   const title = await page.title();
   return { message: `Navigated to ${url}`, title, url };
 }
