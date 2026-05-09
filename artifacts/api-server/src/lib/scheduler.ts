@@ -4,13 +4,24 @@ import { db, workflowsTable, executionsTable } from "@workspace/db";
 import { logger } from "./logger";
 import { runWorkflow } from "../routes/executions";
 
-let scheduledTask: ReturnType<typeof cron.schedule> | null = null;
+let weekdayTask: ReturnType<typeof cron.schedule> | null = null;
+let weekendTask: ReturnType<typeof cron.schedule> | null = null;
 
-async function runAllActiveWorkflows(reason: string) {
-  const activeWorkflows = await db
+const WEEKEND_WORKFLOW_NAME_PREFIX = "Tips Weekend";
+
+function isWeekendWorkflow(name: string): boolean {
+  return name.startsWith(WEEKEND_WORKFLOW_NAME_PREFIX);
+}
+
+async function runAllActiveWorkflows(reason: string, kind: "weekday" | "weekend") {
+  const allActive = await db
     .select({ id: workflowsTable.id, name: workflowsTable.name })
     .from(workflowsTable)
     .where(eq(workflowsTable.status, "active"));
+
+  const activeWorkflows = allActive.filter((w) =>
+    kind === "weekend" ? isWeekendWorkflow(w.name) : !isWeekendWorkflow(w.name),
+  );
 
   for (const wf of activeWorkflows) {
     try {
@@ -33,18 +44,28 @@ async function catchUpIfMissed() {
   const day = luxNow.getDay();
   const hour = luxNow.getHours();
 
-  if (day < 1 || day > 5) return;
-  if (hour < 18 || hour >= 22) return;
+  let kind: "weekday" | "weekend";
+  if (day >= 1 && day <= 5 && hour >= 18 && hour < 22) {
+    kind = "weekday";
+  } else if ((day === 6 || day === 0) && hour >= 11 && hour < 22) {
+    kind = "weekend";
+  } else {
+    return;
+  }
 
   const startOfDayLux = new Date(luxNow);
   startOfDayLux.setHours(0, 0, 0, 0);
   const offsetMs = luxNow.getTime() - new Date().getTime();
   const startOfDayUtc = new Date(startOfDayLux.getTime() - offsetMs);
 
-  const activeWorkflows = await db
+  const allActive = await db
     .select({ id: workflowsTable.id, name: workflowsTable.name })
     .from(workflowsTable)
     .where(eq(workflowsTable.status, "active"));
+
+  const activeWorkflows = allActive.filter((w) =>
+    kind === "weekend" ? isWeekendWorkflow(w.name) : !isWeekendWorkflow(w.name),
+  );
 
   const missed: { id: number; name: string }[] = [];
   for (const wf of activeWorkflows) {
@@ -81,32 +102,48 @@ async function catchUpIfMissed() {
 }
 
 export function startScheduler() {
-  if (scheduledTask) {
+  if (weekdayTask || weekendTask) {
     logger.warn("Scheduler already running, skipping duplicate start");
     return;
   }
 
-  scheduledTask = cron.schedule(
+  weekdayTask = cron.schedule(
     "0 18 * * 1-5",
     () => {
       const day = new Date().toLocaleDateString("fr-FR", { weekday: "long" });
-      logger.info({ day }, "Cron: 18:00 trigger");
-      runAllActiveWorkflows("cron-18h").catch((err) =>
+      logger.info({ day }, "Cron: weekday 18:00 trigger");
+      runAllActiveWorkflows("cron-weekday-18h", "weekday").catch((err) =>
         logger.error({ err }, "Cron: top-level failure"),
       );
     },
     { timezone: "Europe/Luxembourg" },
   );
 
-  logger.info("Scheduler started: all active workflows run Mon-Fri at 18:00 (Europe/Luxembourg)");
+  weekendTask = cron.schedule(
+    "0 11 * * 6,0",
+    () => {
+      const day = new Date().toLocaleDateString("fr-FR", { weekday: "long" });
+      logger.info({ day }, "Cron: weekend 11:00 trigger");
+      runAllActiveWorkflows("cron-weekend-11h", "weekend").catch((err) =>
+        logger.error({ err }, "Cron: top-level failure"),
+      );
+    },
+    { timezone: "Europe/Luxembourg" },
+  );
+
+  logger.info("Scheduler started: weekdays 18:00 (Pronote), weekends 11:00 (tips) — Europe/Luxembourg");
 
   catchUpIfMissed().catch((err) => logger.error({ err }, "Catch-up: top-level failure"));
 }
 
 export function stopScheduler() {
-  if (scheduledTask) {
-    scheduledTask.stop();
-    scheduledTask = null;
-    logger.info("Scheduler stopped");
+  if (weekdayTask) {
+    weekdayTask.stop();
+    weekdayTask = null;
   }
+  if (weekendTask) {
+    weekendTask.stop();
+    weekendTask = null;
+  }
+  logger.info("Scheduler stopped");
 }

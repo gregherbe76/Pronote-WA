@@ -112,12 +112,13 @@ async function executeStep(
       const prompt = `${dateContext}\n\n${rawPrompt}`;
       const inputVarRaw = typeof config.inputVariable === "string" ? config.inputVariable : "pronote_content";
       const outputVar = typeof config.variable === "string" ? config.variable : "ai_analysis";
-      const inputVars = inputVarRaw.split(",").map((v: string) => v.trim());
+      const allowEmpty = inputVarRaw.trim() === "";
+      const inputVars = inputVarRaw.split(",").map((v: string) => v.trim()).filter(Boolean);
       const inputParts = inputVars.map((v: string) => context[v] ?? "").filter(Boolean);
-      if (!inputParts.length) {
+      if (!allowEmpty && !inputParts.length) {
         return { output: { message: `No data in variable(s) "${inputVarRaw}"`, variable: outputVar } };
       }
-      const inputData = inputParts.join("\n\n---\n\n");
+      const inputData = inputParts.length ? inputParts.join("\n\n---\n\n") : "(aucune donnée — génère le message à partir du prompt seul)";
       const result = await ai.analyzeWithClaude(prompt, inputData);
       context[outputVar] = result;
       return {
